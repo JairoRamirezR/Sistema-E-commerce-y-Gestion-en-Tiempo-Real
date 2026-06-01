@@ -1,0 +1,286 @@
+﻿@{
+    ViewBag.Title = "Active Orders - Kitchen";
+}
+
+@model IEnumerable<Proyecto.Models.Order>
+
+<style>
+    .order-card {
+        border: 1px solid #ccc;
+        padding: 15px;
+        margin-bottom: 15px;
+        border-radius: 5px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        position: relative;
+        transition: transform 0.3s ease-out, opacity 0.3s ease-out;
+    }
+
+        .order-card.removing {
+            transform: translateX(-100%);
+            opacity: 0;
+        }
+
+    .status-on-time {
+        background-color: #d4edda;
+        border-color: #28a745;
+    }
+
+    .status-over-time {
+        background-color: #fff3cd;
+        border-color: #ffc107;
+    }
+
+    .status-delayed {
+        background-color: #f8d7da;
+        border-color: #dc3545;
+    }
+
+    .dishes-list {
+        list-style: none;
+        padding-left: 0;
+    }
+
+        .dishes-list li {
+            margin-bottom: 5px;
+        }
+
+    .header-container {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+    }
+</style>
+
+<div class="header-container">
+    <h2>Active Orders</h2>
+    <button id="undoButton" class="btn btn-warning">Undo Last Delivery</button>
+</div>
+<hr />
+
+<div id="ordersContainer">
+    @if (Model != null && Model.Any())
+    {
+        foreach (var order in Model)
+        {
+            <div id="order_@order.Id"
+                 class="order-card status-@order.Status.Replace(" ", "-").ToLower()"
+                 data-order-date="@order.OrderDate.ToString("o")">
+                <h3>Client: @order.ApplicationUser?.Name @order.ApplicationUser?.LastName</h3>
+                <p>Order Date: @order.OrderDate.ToString("dd/MM/yyyy HH:mm")</p>
+                <p>Status: <strong>@order.Status</strong></p>
+                <h4>Dishes:</h4>
+                <ul class="dishes-list">
+                    @foreach (var detail in order.OrderDetailList)
+                    {
+                        <li>@detail.Quantity x @detail.Dish.Name</li>
+                    }
+                </ul>
+                <button class="btn btn-primary btn-sm btn-mark-delivered" data-id="@order.Id">Mark Delivered</button>
+            </div>
+        }
+    }
+    else
+    {
+        <p>No active orders at this moment.</p>
+    }
+</div>
+
+@if (ViewBag.HasMoreOrders)
+{
+    <p class="text-info">There are more pending orders than currently displayed.</p>
+}
+
+
+@section scripts {
+    <script>
+        $(document).ready(function () {
+            function removeOrderFromUI(orderId) {
+                var $orderCard = $('#order_' + orderId);
+                $orderCard.addClass('removing');
+                setTimeout(function () {
+                    $orderCard.remove();
+                    checkNoOrdersMessage();
+                }, 300);
+            }
+
+            function addOrderToUI(order) {
+                if ($('#order_' + order.id).length > 0) {
+                    console.warn('Order with ID ' + order.id + ' already exists in UI. Skipping addition.');
+                    return;
+                }
+
+                var formattedDate = new Date(order.orderDate);
+                var displayDate = formattedDate.getDate().toString().padStart(2, '0') + '/' +
+                                  (formattedDate.getMonth() + 1).toString().padStart(2, '0') + '/' +
+                                  formattedDate.getFullYear() + ' ' +
+                                  formattedDate.getHours().toString().padStart(2, '0') + ':' +
+                                  formattedDate.getMinutes().toString().padStart(2, '0');
+
+                var clientFullName = (order.clientName || '') + ' ' + (order.clientLastName || '');
+
+                var html = '<div id="order_' + order.id + '" class="order-card status-' + order.status.replace(" ", "-").toLowerCase() + '" data-order-date="' + new Date(order.orderDate).toISOString() + '">' +
+                           '<h3>Client: ' + clientFullName.trim() + '</h3>' +
+                           '<p>Order Date: ' + displayDate + '</p>' +
+                           '<p>Status: <strong>' + order.status + '</strong></p>' +
+                           '<h4>Dishes:</h4><ul class="dishes-list">';
+                $.each(order.orderDetailList, function (index, dishDetail) {
+                    html += '<li>' + dishDetail.quantity + ' x ' + dishDetail.dishName + '</li>';
+                });
+                html += '</ul><button class="btn btn-primary btn-sm btn-mark-delivered" data-id="' + order.id + '">Mark Delivered</button></div>';
+
+                var $ordersContainer = $('#ordersContainer');
+                var newOrderDate = new Date(order.orderDate);
+
+                var inserted = false;
+
+                $ordersContainer.children('.order-card').each(function () {
+                    var $existingOrder = $(this);
+                    var existingOrderDate = new Date($existingOrder.data('order-date'));
+
+                    if (newOrderDate < existingOrderDate) {
+                        $(html).insertBefore($existingOrder);
+                        inserted = true;
+                        return false;
+                    }
+                });
+
+                if (!inserted) {
+                    $ordersContainer.append(html);
+                }
+                checkNoOrdersMessage();
+            }
+
+            function checkNoOrdersMessage() {
+                if ($('#ordersContainer .order-card').length === 0) {
+                    if ($('#ordersContainer p:contains("No active orders")').length === 0) {
+                        $('#ordersContainer').append('<p>No active orders at this moment.</p>');
+                    }
+                } else {
+                    $('#ordersContainer p:contains("No active orders")').remove();
+                }
+            }
+
+            function refreshOrders() {
+                $.ajax({
+                    url: '@Url.Action("GetActiveOrders", "Order", new { area = "Admin" })',
+                    type: 'GET',
+                    success: function (response) {
+                        $('#ordersContainer').empty();
+
+                        if (response.orders && response.orders.length > 0) {
+                            $.each(response.orders, function (index, order) {
+                                addOrderToUI(order);
+                            });
+                        }
+                        checkNoOrdersMessage();
+
+                        var $hasMoreOrdersMessage = $('.text-info:contains("There are more pending orders than currently displayed.")');
+                        if (response.hasMoreQueue) {
+                            if ($hasMoreOrdersMessage.length === 0) {
+                                $('#ordersContainer').after('<p class="text-info">There are more pending orders than currently displayed.</p>');
+                            }
+                        } else {
+                            if ($hasMoreOrdersMessage.length > 0) {
+                                $hasMoreOrdersMessage.remove();
+                            }
+                        }
+                    },
+                    error: function (xhr, status, error) {
+                        console.error("AJAX Error refreshing orders:", status, error);
+                    }
+                });
+            }
+
+            setInterval(refreshOrders, 1 * 60 * 1000);
+
+            var lastDeliveredOrderId = null;
+
+            $('#ordersContainer').on('click', '.btn-mark-delivered', function () {
+                var orderId = $(this).data('id');
+
+                var visibleOrderIds = [];
+                $('#ordersContainer .order-card').each(function() {
+                    var id = $(this).attr('id').replace('order_', '');
+                    visibleOrderIds.push(parseInt(id));
+                });
+
+                if (confirm('Are you sure you want to mark this order as delivered?')) {
+                    $.ajax({
+                        url: '@Url.Action("MarkDelivered", "Order", new { area = "Admin" })',
+                        type: 'POST',
+                        data: { id: orderId, visibleOrderIds: visibleOrderIds },
+                        success: function (response) {
+                            if (response.success) {
+                                removeOrderFromUI(orderId);
+                                lastDeliveredOrderId = orderId;
+
+                                if (response.nextOrder) {
+                                    addOrderToUI(response.nextOrder);
+                                }
+
+                                var $hasMoreOrdersMessage = $('.text-info:contains("There are more pending orders than currently displayed.")');
+
+                                if (response.hasMoreQueue) {
+                                    if ($hasMoreOrdersMessage.length === 0) {
+                                        $('#ordersContainer').after('<p class="text-info">There are more pending orders than currently displayed.</p>');
+                                    }
+                                } else {
+                                    if ($hasMoreOrdersMessage.length > 0) {
+                                        $hasMoreOrdersMessage.remove();
+                                    }
+                                }
+                            } else {
+                                alert('Error: ' + response.message);
+                            }
+                        },
+                        error: function (xhr, status, error) {
+                            console.error("AJAX Error:", status, error);
+                            alert('An error occurred while trying to mark the order as delivered.');
+                        }
+                    });
+                }
+            });
+
+            $('#undoButton').on('click', function () {
+                if (lastDeliveredOrderId === null) {
+                    alert('No orders to undo.');
+                    return;
+                }
+
+                if (confirm('Do you want to undo the last delivered order?')) {
+                    $.ajax({
+                        url: '@Url.Action("UndoLastDelivery", "Order", new { area = "Admin" })',
+                        type: 'POST',
+                        data: { id: lastDeliveredOrderId },
+                        success: function (response) {
+                            if (response.success) {
+                                alert(response.message);
+                                if (response.order) {
+                                    addOrderToUI(response.order);
+                                    lastDeliveredOrderId = null;
+
+                                    var $orders = $('#ordersContainer').children('.order-card');
+                                    if ($orders.length > 10) {
+                                         var $lastOrderInList = $orders.filter(':not([id="order_' + response.order.id + '"])').last();
+                                         if ($lastOrderInList.length > 0) {
+                                             removeOrderFromUI($lastOrderInList.attr('id').replace('order_', ''));
+                                         }
+                                    }
+                                }
+                            } else {
+                                alert('Error: ' + response.message);
+                            }
+                        },
+                        error: function (xhr, status, error) {
+                            console.error("AJAX Error:", status, error);
+                            alert('An error occurred while trying to undo the last delivery.');
+                        }
+                    });
+                }
+            });
+
+            checkNoOrdersMessage();
+        });
+    </script>
+}

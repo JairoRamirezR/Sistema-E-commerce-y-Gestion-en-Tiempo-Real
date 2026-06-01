@@ -1,0 +1,31 @@
+﻿<partial name="_Notifications" />
+
+<div class="container col-10">
+	<div class="row pt-4">
+		<div class="col-6">
+			<h2>Dishes List</h2>
+		</div>
+	</div>
+
+	<table class="table table-striped table-bordered" id="tblData">
+		<thead>
+			<tr>
+				<th> Name</th>
+				<th> Price</th>
+				<th> Actions</th>
+			</tr>
+		</thead>
+		<tbody>
+		</tbody>
+	</table>
+</div>
+
+@section Scripts {
+	<script src="~/js/customerDish.js"></script>
+	<script src="~/js/customerCart.js"></script>
+	<script>
+		$(document).ready(function () {
+			updateCartIcon();
+		});
+	</script>
+ }

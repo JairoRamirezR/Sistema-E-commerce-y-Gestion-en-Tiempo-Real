@@ -1,0 +1,86 @@
+﻿@model Proyecto.Models.ApplicationUser
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <form method="post" enctype="multipart/form-data">
+
+                <input hidden asp-for="Id" />
+
+                <h2 class="text-center mb-3">Modify user profile</h2>
+                <hr />
+                <div asp-validation-summary="ModelOnly" class="text-danger text-center" role="alert"></div>
+
+                <div class="form-floating mb-3">
+                    <input asp-for="Name" class="form-control" autocomplete="name" aria-required="true" />
+                    <label asp-for="Name">Name</label>
+                    <span asp-validation-for="Name" class="text-danger"></span>
+                </div>
+
+                <div class="form-floating mb-3">
+                    <input asp-for="LastName" class="form-control" autocomplete="lastName" aria-required="true" />
+                    <label asp-for="LastName">Last Name</label>
+                    <span asp-validation-for="LastName" class="text-danger"></span>
+                </div>
+
+                <div class="form-floating mb-3">
+                    <input asp-for="Address" class="form-control" autocomplete="address" aria-required="true" />
+                    <label asp-for="Address">Address</label>
+                    <span asp-validation-for="Address" class="text-danger"></span>
+                </div>
+
+                <div class="form-floating mb-3">
+                    <input readonly asp-for="Email" class="form-control" autocomplete="username" aria-required="true" placeholder="name@example.com" />
+                    <label asp-for="Email">Email</label>
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                </div>
+
+                <div class="form-floating mb-3">
+                    <input readonly asp-for="Role" class="form-control" autocomplete="username" aria-required="true" placeholder="name@example.com" />
+                    <label asp-for="Role">Role</label>
+                    <span asp-validation-for="Role" class="text-danger"></span>
+                </div>
+
+
+
+                <button type="submit" class="btn btn-primary" style="width:100px">
+                    <i class="fas fa-save"></i> Save
+                </button>
+
+                <a asp-controller="Home" asp-action="Index" class="btn btn-secondary" style="width:105px">
+                    <i class="fas fa-times"></i> Cancel
+                </a>
+
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        <partial name="_ValidationScriptsPartial" />
+    }
+    <script src="https://cdn.tiny.cloud/1/h8p0ge43lmvlmuio6s7axg7cqgvce09iy1ugbcptogjwxq0w/tinymce/7/tinymce.min.js" referrerpolicy="origin"></script>
+
+    <script>
+        tinymce.init({
+          selector: 'textarea',
+          plugins: 'anchor autolink charmap codesample emoticons image link lists media searchreplace table visualblocks wordcount',
+          toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | link image media table | align lineheight | numlist bullist indent outdent | emoticons charmap | removeformat',
+        });
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const isEnableSwitch = document.getElementById('isEnableSwitch');
+            const label = document.querySelector('label[for="isEnableSwitch"]');
+
+            if (isEnableSwitch && label) {
+                function updateLabel() {
+                    label.textContent = isEnableSwitch.checked ? "Enabled user" : "Disabled user";
+                }
+
+                updateLabel();
+                isEnableSwitch.addEventListener('change', updateLabel);
+            }
+        });
+    </script>
+}

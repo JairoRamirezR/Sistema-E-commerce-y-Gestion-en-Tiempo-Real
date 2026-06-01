@@ -1,0 +1,40 @@
+﻿@model Dish
+
+<div class="border p-3 mt-4">
+	<div class="row pb-2">
+		<h2 class="text-primary"> Dish Details </h2>
+		<hr />
+	</div>
+	<div class="mb-3">
+		<label asp-for="Name"></label>
+		<p class="form-control">@Model.Name</p>
+		<input type="hidden" name="DishId" value="@Model.Id" />
+		<input type="hidden" name="DishName" value="@Model.Name" />
+		<input type="hidden" name="DishPrice" value="@Model.Price" />
+	</div>
+	<div class="mb-3">
+		<label asp-for="Description"></label>
+		<div style="border: 1px solid #ced4da; padding: .375rem .75rem; border-radius: .25rem; min-height: 38px;">
+			@Html.Raw(Model.Description)
+		</div>
+	</div>
+	<div class="mb-3">
+		<label asp-for="Price"></label>
+		<p class="form-control">@Model.Price.ToString("C")</p>
+	</div>
+	<div class="mb-3">
+		<label asp-for="ImageURL" class="d-block"></label>
+		<img src="@Model.ImageURL" class="img-fluid" style="max-height: 200px;" alt="Dish Image" />
+	</div>
+	<button type="submit" class="btn btn-primary" onclick="addToCart(@Model.Id, '@Model.Name', @Model.Price, 1); return false;"><i class="bi bi-plus-circle"></i> Add to Order</button>
+	<a asp-controller="Home" asp-action="Index" class="btn btn-secondary" style="width:150px"> Back to list</a>
+</div>
+
+@section Scripts {
+    <script src="~/js/customerCart.js"></script>
+	<script>
+		$(document).ready(function () {
+			updateCartIcon();
+		});
+	</script>
+}

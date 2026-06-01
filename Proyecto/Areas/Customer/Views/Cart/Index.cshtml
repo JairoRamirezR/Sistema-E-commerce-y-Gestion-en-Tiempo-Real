@@ -1,0 +1,300 @@
+﻿@model IEnumerable<Proyecto.Models.OrderDetail>
+
+@{
+    ViewData["Title"] = "Order Summary";
+}
+
+<div class="container">
+    <div class="row pb-3">
+        <div class="col-12 text-center">
+            <h2 class="text-primary">Your Order</h2>
+            <hr />
+        </div>
+    </div>
+
+    <div class="alert alert-info text-center" role="alert" id="empty-cart-message" style="display: none;">
+        Your cart is empty. Add some dishes!
+    </div>
+    <div class="text-center" id="continue-shopping-empty-cart" style="display: none;">
+        <a asp-controller="Home" asp-action="Index" class="btn btn-secondary">
+            <i class="bi bi-arrow-left-circle"></i> Continue Shopping
+        </a>
+    </div>
+
+    <div class="card shadow border-0" id="cart-summary-card" style="display: none;">
+        <div class="card-body p-4">
+
+            <div class="table-responsive d-none d-md-block">
+                <table class="table table-bordered table-striped">
+                    <thead>
+                        <tr>
+                            <th>Dish</th>
+                            <th class="text-center" style="width: 150px;">Quantity</th>
+                            <th class="text-end" style="width: 120px;">Unit Price</th>
+                            <th class="text-end" style="width: 120px;">Subtotal</th>
+                            <th style="width: 80px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="cart-table-body-desktop">
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="cart-list-body-mobile" class="d-md-none">
+            </div>
+
+            <div class="row justify-content-end mt-4">
+                <div class="col-md-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Subtotal:</span>
+                        <span id="cart-subtotal" class="fw-bold">0.00</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h4>Total:</h4>
+                        <h4 id="cart-total" class="fw-bold text-primary">0.00</h4>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-column flex-md-row justify-content-between mt-4 gap-2">
+                <a asp-controller="Home" asp-action="Index" class="btn btn-secondary order-2 order-md-1">
+                    <i class="bi bi-arrow-left-circle"></i> Continue Shopping
+                </a>
+                <button id="proceed-to-checkout-btn" class="btn btn-success order-1 order-md-2">
+                    <i class="bi bi-check-circle"></i> Proceed to Checkout
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/customerCart.js"></script>
+    <script>
+        $(document).ready(function () {
+            function renderCart() {
+                $.ajax({
+                    url: '/Customer/Cart/GetCartData',
+                    type: 'GET',
+                    success: function (data) {
+                        let cart = data.cartItems || [];
+                        let subtotal = 0;
+
+                        let tbodyDesktop = $('#cart-table-body-desktop');
+                        let divMobile = $('#cart-list-body-mobile');
+                        tbodyDesktop.empty();
+                        divMobile.empty();
+
+                        if (cart.length === 0) {
+                            $('#empty-cart-message').show();
+                            $('#continue-shopping-empty-cart').show();
+                            $('#cart-summary-card').hide();
+                            return;
+                        } else {
+                            $('#empty-cart-message').hide();
+                            $('#continue-shopping-empty-cart').hide();
+                            $('#cart-summary-card').show();
+                        }
+
+                        cart.forEach(item => {
+                            let itemSubtotal = item.quantity * item.dishPrice;
+                            subtotal += itemSubtotal;
+
+                            let rowDesktop = `
+                                <tr>
+                                    <td>${item.dishName}</td>
+                                    <td class="text-center">
+                                        <div class="input-group input-group-sm">
+                                            <button class="btn btn-outline-secondary decrement-quantity" data-dish-id="${item.dishId}">-</button>
+                                            <input type="number" class="form-control text-center quantity-input" value="${item.quantity}" min="1" data-dish-id="${item.dishId}" readonly>
+                                            <button class="btn btn-outline-secondary increment-quantity" data-dish-id="${item.dishId}">+</button>
+                                        </div>
+                                    </td>
+                                    <td class="text-end">${item.dishPrice.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</td>
+                                    <td class="text-end total-item-price">${itemSubtotal.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</td>
+                                    <td class="text-center">
+                                        <button class="btn btn-danger btn-sm remove-item" data-dish-id="${item.dishId}">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            `;
+                            tbodyDesktop.append(rowDesktop);
+
+                            let itemMobile = `
+                                <div class="card mb-3">
+                                    <div class="card-body">
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <h5 class="card-title mb-0">${item.dishName}</h5>
+                                            <button class="btn btn-danger btn-sm remove-item" data-dish-id="${item.dishId}">
+                                                <i class="bi bi-trash"></i> Remove
+                                            </button>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            Unit Price:
+                                            <span class="fw-bold">${item.dishPrice.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center mb-3">
+                                            Quantity:
+                                            <div class="input-group input-group-sm w-auto">
+                                                <button class="btn btn-outline-secondary decrement-quantity" data-dish-id="${item.dishId}">-</button>
+                                                <input type="number" class="form-control text-center quantity-input" value="${item.quantity}" min="1" data-dish-id="${item.dishId}" readonly style="max-width: 50px;">
+                                                <button class="btn btn-outline-secondary increment-quantity" data-dish-id="${item.dishId}">+</button>
+                                            </div>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center border-top pt-2">
+                                            Subtotal:
+                                            <strong class="total-item-price">${itemSubtotal.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                            divMobile.append(itemMobile);
+                        });
+
+                        $('#cart-subtotal').text(subtotal.toLocaleString('en-US', { style: 'currency', currency: 'USD' }));
+                        $('#cart-total').text(subtotal.toLocaleString('en-US', { style: 'currency', currency: 'USD' }));
+
+                        updateCartIcon();
+                    },
+                    error: function (xhr, status, error) {
+                        console.error("Error fetching cart data:", error);
+                        toastr.error("Error loading cart. Please try again.");
+                    }
+                });
+            }
+
+            renderCart();
+
+            $(document).on('click', '.increment-quantity', function () {
+                let dishId = parseInt($(this).data('dish-id'));
+                let quantityInput = $(`input.quantity-input[data-dish-id="${dishId}"]`);
+                let currentQuantity = parseInt(quantityInput.val());
+                updateCartOnServer(dishId, currentQuantity + 1);
+            });
+
+            $(document).on('click', '.decrement-quantity', function () {
+                let dishId = parseInt($(this).data('dish-id'));
+                let quantityInput = $(`input.quantity-input[data-dish-id="${dishId}"]`);
+                let currentQuantity = parseInt(quantityInput.val());
+                if (currentQuantity > 1) {
+                    updateCartOnServer(dishId, currentQuantity - 1);
+                } else {
+                    removeFromCartOnServer(dishId);
+                }
+            });
+
+            $(document).on('click', '.remove-item', function () {
+                let dishId = parseInt($(this).data('dish-id'));
+                removeFromCartOnServer(dishId);
+            });
+
+            function updateCartOnServer(dishId, newQuantity) {
+                $.ajax({
+                    url: '/Customer/Cart/UpdateCart',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ dishId: dishId, quantity: newQuantity }),
+                    success: function (response) {
+                        if (response.success) {
+                            toastr.success(response.message);
+                            renderCart();
+                            updateCartIcon();
+                        } else {
+                            toastr.error(response.message);
+                        }
+                    },
+                    error: function (xhr, status, error) {
+                        console.error("Error updating cart quantity:", error);
+                        toastr.error("Error updating item quantity. Please try again.");
+                    }
+                });
+            }
+
+            function removeFromCartOnServer(dishId) {
+                $.ajax({
+                    url: '/Customer/Cart/RemoveFromCart',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify(dishId),
+                    success: function (response) {
+                        if (response.success) {
+                            toastr.info(response.message);
+                            renderCart();
+                            updateCartIcon();
+                        } else {
+                            toastr.error(response.message);
+                        }
+                    },
+                    error: function (xhr, status, error) {
+                        console.error("Error removing item from cart:", error);
+                        toastr.error("Error removing item. Please try again.");
+                    }
+                });
+            }
+
+            $('#proceed-to-checkout-btn').on('click', function () {
+                $.ajax({
+                    url: '/Customer/Cart/GetCartData',
+                    type: 'GET',
+                    success: function (data) {
+                        let cart = data.cartItems || [];
+                        if (cart.length === 0) {
+                            toastr.warning("Your cart is empty. Please add some dishes before proceeding to checkout!");
+                            return;
+                        }
+
+                        Swal.fire({
+                            title: 'Confirm Order',
+                            text: "Are you sure you want to place this order?",
+                            icon: 'question',
+                            showCancelButton: true,
+                            confirmButtonColor: '#3085d6',
+                            cancelButtonColor: '#d33',
+                            confirmButtonText: 'Yes, place order!'
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                $.ajax({
+                                    url: '/Customer/Cart/PlaceOrder',
+                                    type: 'POST',
+                                    contentType: 'application/json',
+                                    data: JSON.stringify(cart),
+                                    success: function (response) {
+                                        if (response.success) {
+                                            $.ajax({
+                                                url: '/Customer/Cart/ClearCart',
+                                                type: 'POST',
+                                                success: function () {
+                                                    updateCartIcon();
+                                                    Swal.fire({
+                                                        title: 'Order Placed!',
+                                                        text: response.message,
+                                                        icon: 'success',
+                                                        confirmButtonText: 'OK'
+                                                    }).then(() => {
+                                                        window.location.href = '/Customer/Home/Index';
+                                                    });
+                                                }
+                                            });
+                                        } else {
+                                            if (response.redirectUrl) {
+                                                toastr.error(response.message);
+                                                window.location.href = response.redirectUrl;
+                                            } else {
+                                                toastr.error(response.message || "Error processing your order.");
+                                            }
+                                        }
+                                    },
+                                    error: function (xhr, status, error) {
+                                        console.error("Error placing order:", error);
+                                        toastr.error("An error occurred while trying to process your order. Please try again.");
+                                    }
+                                });
+                            }
+                        });
+                    }
+                });
+            });
+        });
+    </script>
+}
